@@ -254,7 +254,8 @@
       stage: 0,
       firstAction: "",
       firstConfidence: 55,
-      opened: [],
+      expanded: [],
+      viewed: [],
       guardrails: [],
       finalAction: "",
       finalConfidence: 65,
@@ -283,7 +284,7 @@
     }
 
     function renderTrace() {
-      const evidenceCount = state.opened.length;
+      const evidenceCount = state.viewed.length;
       const guardrailCount = state.guardrails.length;
       const completed = [Boolean(state.firstAction), evidenceCount === evidence.length, guardrailCount > 0, Boolean(state.finalAction)];
       const descriptions = [
@@ -316,9 +317,9 @@
 
     function renderStage1() {
       return `<div class="stage-content">${caseCard()}<div class="stage-eyebrow" style="margin-top:20px"><b>02</b>打开证据</div><h2>这条“增长 30%”是怎么来的？</h2><p class="stage-description">点开三张线索卡。不要只看数字本身，也看看样本、计算假设和潜在影响。</p><div class="evidence-list">${evidence.map(item => {
-        const open = state.opened.includes(item.id);
+        const open = state.expanded.includes(item.id);
         return `<button type="button" class="evidence-card ${open ? "open" : ""}" data-evidence="${item.id}" aria-expanded="${open}"><span class="evidence-stat">${item.stat}</span><span><span class="evidence-title">${item.title}</span><span class="evidence-summary">${item.summary}</span></span><span class="evidence-toggle">${open ? "收起 −" : "展开 +"}</span><span class="evidence-detail">${item.detail}</span></button>`;
-      }).join("")}</div><div class="evidence-progress"><span>已查看 ${state.opened.length} / ${evidence.length} 条线索</span><span class="evidence-dots">${evidence.map(item => `<i class="${state.opened.includes(item.id) ? "seen" : ""}"></i>`).join("")}</span></div><div class="stage-actions"><span class="action-hint">没有哪条线索能单独给出答案；组合起来看。</span><button class="primary" type="button" data-next ${state.opened.length === evidence.length ? "" : "disabled"}>看完了，想想风险 <span class="arrow">→</span></button></div></div>`;
+      }).join("")}</div><div class="evidence-progress"><span>已查看 ${state.viewed.length} / ${evidence.length} 条线索</span><span class="evidence-dots">${evidence.map(item => `<i class="${state.viewed.includes(item.id) ? "seen" : ""}"></i>`).join("")}</span></div><div class="stage-actions"><span class="action-hint">没有哪条线索能单独给出答案；组合起来看。</span><button class="primary" type="button" data-next ${state.viewed.length === evidence.length ? "" : "disabled"}>看完了，想想风险 <span class="arrow">→</span></button></div></div>`;
     }
 
     function renderStage2() {
@@ -380,7 +381,12 @@
       if (first) state.firstAction = first.dataset.firstAction;
       else if (evidenceButton) {
         const id = evidenceButton.dataset.evidence;
-        state.opened = state.opened.includes(id) ? state.opened.filter(item => item !== id) : [...state.opened, id];
+        if (state.expanded.includes(id)) {
+          state.expanded = state.expanded.filter(item => item !== id);
+        } else {
+          state.expanded = [...state.expanded, id];
+          if (!state.viewed.includes(id)) state.viewed = [...state.viewed, id];
+        }
       } else if (guardrail) {
         const id = guardrail.dataset.guardrail;
         state.guardrails = state.guardrails.includes(id) ? state.guardrails.filter(item => item !== id) : [...state.guardrails, id];
@@ -388,7 +394,7 @@
       else if (next) state.stage = Math.min(state.stage + 1, stages.length - 1);
       else if (review) state.done = true;
       else if (reset) {
-        Object.assign(state, { stage: 0, firstAction: "", firstConfidence: 55, opened: [], guardrails: [], finalAction: "", finalConfidence: 65, condition: "", done: false });
+        Object.assign(state, { stage: 0, firstAction: "", firstConfidence: 55, expanded: [], viewed: [], guardrails: [], finalAction: "", finalConfidence: 65, condition: "", done: false });
       } else return;
       render();
     });
@@ -401,6 +407,7 @@
       else return;
       const output = document.getElementById(`${target.id}-value`);
       if (output) output.textContent = `${target.value}%`;
+      if (target.type === "range") renderTrace();
     });
 
     render();
